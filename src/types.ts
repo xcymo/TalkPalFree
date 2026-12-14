@@ -27,7 +27,7 @@ export interface TopicDraft {
    * - 'assistant' (or missing on old records): the AI's opening message, included in history.
    */
   icebreaker_role?: 'learner' | 'assistant';
-  /** 3-5 short English tags used to detect similar topics. */
+  /** 旧版用于相似度去重的标签；新生成的话题不再包含该字段。 */
   tags?: string[];
 }
 

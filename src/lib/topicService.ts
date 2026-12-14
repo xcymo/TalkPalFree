@@ -7,6 +7,7 @@ import {
   saveTopicQueue,
 } from './db';
 import { pickRandomPoolItems, TOPIC_POOL } from '../data/topics';
+import { pickTopicBriefs } from '../data/topicBriefs';
 import { toDateKey } from './utils';
 import type { TopicDraft, TopicRecord } from '../types';
 
@@ -48,51 +49,17 @@ function normalize(value: string): string {
   return value.trim().toLowerCase();
 }
 
-const GENERIC_TAGS = new Set([
-  'conversation',
-  'english',
-  'speaking',
-  'practice',
-  'language',
-  'roleplay',
-  'role-play',
-  'dialogue',
-  'chat',
-]);
-
-function tagsOf(topic: { tags?: string[] }): string[] {
-  return Array.from(
-    new Set(
-      (topic.tags ?? [])
-        .map(normalize)
-        .filter((tag) => Boolean(tag) && !GENERIC_TAGS.has(tag)),
-    ),
-  );
-}
-
-function isTooSimilar(
-  draft: TopicDraft,
-  other: { title_en: string; scene_en: string; tags?: string[] },
-): boolean {
-  if (normalize(draft.title_en) === normalize(other.title_en)) return true;
-  if (normalize(draft.scene_en) === normalize(other.scene_en)) return true;
-  const otherTags = new Set(tagsOf(other));
-  let shared = 0;
-  for (const tag of tagsOf(draft)) {
-    if (otherTags.has(tag)) shared += 1;
-    if (shared >= 2) return true;
-  }
-  return false;
-}
-
-function filterBatch(
-  drafts: TopicDraft[],
-  avoid: Array<{ title_en: string; scene_en: string; tags?: string[] }>,
-): TopicDraft[] {
+/** 只做同一批内的完全重复保护；多样性由简报抽样保证，不依赖黑名单。 */
+function dedupeBatch(drafts: TopicDraft[]): TopicDraft[] {
+  const titles = new Set<string>();
+  const scenes = new Set<string>();
   const accepted: TopicDraft[] = [];
   for (const draft of drafts) {
-    if (avoid.some((item) => isTooSimilar(draft, item))) continue;
-    if (accepted.some((item) => isTooSimilar(draft, item))) continue;
+    const title = normalize(draft.title_en);
+    const scene = normalize(draft.scene_en);
+    if (titles.has(title) || scenes.has(scene)) continue;
+    titles.add(title);
+    scenes.add(scene);
     accepted.push(draft);
   }
   return accepted;
@@ -105,15 +72,10 @@ async function refillQueue(apiKey: string): Promise<void> {
 
   refillPromise = (async () => {
     try {
-      const recent = await recentTopics();
-      const queue = await getTopicQueue();
-      const drafts = await generateTopicBatch(
-        apiKey,
-        recent.map(describeTopic),
-        queue.map(describeTopic),
-        BATCH_SIZE,
-      );
-      const valid = filterBatch(drafts, [...recent, ...queue]);
+      // 每批随机抽互不重复的创作简报，同一批的场景域 / 交际目的 / 变数都不会重复。
+      const briefs = pickTopicBriefs(BATCH_SIZE);
+      const drafts = await generateTopicBatch(apiKey, briefs);
+      const valid = dedupeBatch(drafts);
       if (!valid.length) return;
 
       const queuedAt = Date.now();

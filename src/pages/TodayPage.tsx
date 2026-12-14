@@ -232,7 +232,7 @@ export function TodayPage({ navigate }: TodayPageProps) {
                     }
                   }}
                   placeholder="比如：机场转机、面试、租房"
-                  maxLength={40}
+                  maxLength={1000}
                   autoFocus
                   aria-label="输入话题关键词"
                   className="min-h-[40px] min-w-0 flex-1 rounded-xl border border-line bg-surface2 px-3 text-[13.5px] text-ink placeholder:text-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand-soft"

@@ -1,3 +1,5 @@
+import type { TopicBrief } from '../data/topicBriefs';
+
 /**
  * 纠错 JSON schema 集中定义在这里。
  * 想调整纠错规则 / 增加字段时，只需要改这个文件和 types.ts 里的 CorrectionResult。
@@ -57,37 +59,35 @@ export function buildCorrectionUserPrompt(input: CorrectionPromptInput): string 
   });
 }
 
-export const BATCH_TOPIC_SYSTEM_PROMPT = `You design fresh English speaking role-play topics for a Chinese learner (native Chinese, ~5000 word vocabulary, listening 70-80%). You may be asked for several topics at once.
+export const BATCH_TOPIC_SYSTEM_PROMPT = `You design fresh English speaking role-play topics for a Chinese learner (native Chinese, ~5000 word vocabulary, listening 70-80%). You are given creative briefs and turn each one into a concrete role-play topic.
 
 You will receive a JSON payload with:
 - count: how many topics to create
-- recently_used: topics used recently, formatted as "title — scene — tags"
-- queued: topics already queued for future days
+- briefs: exactly count briefs. Each brief has:
+  - arena: the slice of life where the conversation takes place
+  - goal: what the learner needs to accomplish in the conversation
+  - twist: a complication, constraint or emotional backdrop
 - today: the date
 
 Rules:
-- Create exactly count topics.
-- Every topic must be clearly different from every other topic in the batch and from everything in recently_used and queued: vary the setting, relationship, communicative goal and constraint. Do not reuse a title or a scene.
-- Each must be a concrete, realistic everyday situation. Vary locations, social roles and tasks; avoid generic classroom exercises.
+- Write exactly one topic per brief, in the same order.
+- Realize every part of the brief concretely: choose a specific place within the arena, a fitting conversation partner, and a situation where both the goal and the twist matter. Use concrete details and stakes instead of a generic textbook version of the scene.
+- Treat the brief as seeds rather than a rigid checklist: keep the goal and the twist at the heart of the scene, and bend the arena details as needed so the situation still feels natural and believable.
+- Some briefs are casual chats between friends, family or colleagues; others are formal service, workplace or official situations. Match the register, tone and vocabulary that the arena and goal imply.
+- Keep every topic clearly different from the other topics in the batch.
 - Use B1-B2 English and natural spoken English.
 - "scene_en": a short English scene label, at most 8 words.
 - "title_en": a catchy, specific English title, at most 8 words.
 - "title_zh": natural Chinese translation of the title, at most 16 characters.
-- "prompt_zh": 1-2 Chinese sentences telling the learner exactly what to accomplish; include 2-3 concrete points. Do not write the English answer.
-- "icebreaker_en": one natural English opening sentence the LEARNER could say to start this role-play in character, addressed to the AI partner. It must fit the learner's role, not the AI's.
+- "prompt_zh": 1-2 Chinese sentences telling the learner exactly what to accomplish; mention the situation, the goal and the twist. Do not write the English answer.
+- "icebreaker_en": one natural English opening sentence the LEARNER could say to start this conversation in character, addressed to the other person. It must fit the learner's role, not the other person's.
 - "icebreaker_zh": natural Chinese translation of icebreaker_en.
-- "tags": 3-5 short lowercase English tags describing the setting, goal, relationship or constraint (e.g. "airport", "lost-luggage", "airline-staff").
-- Output ONLY a JSON object: {"topics":[{"scene_en":"...","title_en":"...","title_zh":"...","prompt_zh":"...","icebreaker_en":"...","icebreaker_zh":"...","tags":["..."]}]}. No markdown, no explanation.`;
+- Output ONLY a JSON object: {"topics":[{"scene_en":"...","title_en":"...","title_zh":"...","prompt_zh":"...","icebreaker_en":"...","icebreaker_zh":"..."}]}. No markdown, no explanation.`;
 
-export function buildBatchTopicUserPrompt(
-  count: number,
-  recentlyUsed: string[],
-  queued: string[],
-): string {
+export function buildBatchTopicUserPrompt(briefs: TopicBrief[]): string {
   return JSON.stringify({
-    count,
-    recently_used: recentlyUsed,
-    queued,
+    count: briefs.length,
+    briefs,
     today: new Date().toISOString().slice(0, 10),
   });
 }

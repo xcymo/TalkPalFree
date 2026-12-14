@@ -1,5 +1,6 @@
 import { API_BASE_URL, MODELS } from '../config/models';
 import type { Correction, CorrectionResult, CorrectionType, TopicDraft } from '../types';
+import type { TopicBrief } from '../data/topicBriefs';
 import { blobToBase64, base64ToBlob, getWavDurationSeconds } from './audio';
 import { getTtsBlob, putTtsBlob, trackUsage } from './db';
 import {
@@ -328,12 +329,10 @@ function normalizeTopicDraft(value: unknown): TopicDraft | null {
   };
 }
 
-/** Generate a batch of AI-invented topics to queue for future days. */
+/** Generate one topic per creative brief. */
 export async function generateTopicBatch(
   apiKey: string,
-  recentlyUsed: string[],
-  queued: string[],
-  count = 8,
+  briefs: TopicBrief[],
 ): Promise<TopicDraft[]> {
   const data = await chatRequest(
     apiKey,
@@ -343,7 +342,7 @@ export async function generateTopicBatch(
         { role: 'system', content: BATCH_TOPIC_SYSTEM_PROMPT },
         {
           role: 'user',
-          content: buildBatchTopicUserPrompt(count, recentlyUsed.slice(-60), queued.slice(-20)),
+          content: buildBatchTopicUserPrompt(briefs),
         },
       ],
       response_format: { type: 'json_object' },
@@ -363,7 +362,7 @@ export async function generateTopicBatch(
   return parsed.topics
     .map(normalizeTopicDraft)
     .filter((item): item is TopicDraft => item !== null)
-    .slice(0, count);
+    .slice(0, briefs.length);
 }
 
 export async function generateCustomTopic(
